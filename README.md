@@ -6,16 +6,16 @@ platform of the redwood 6.18 kernel onto Android Common Kernel 7.3.
 
 | | |
 |---|---|
-| Version | Suvkernel 5.0 Stable, Linux 7.3.11 (`7.3.11-android18-Suvkernel`), build #99 |
+| Version | Suvkernel 5.0 Stable, Linux 7.3.11 (`7.3.11-android18-Suvkernel`), build #104 |
 | Base | ACK `android18-7.3`, with `android18-7.3-lts` (up to eeb97cbfb69f) and Linux stable 7.3.11 merged in |
 | Platform | Qualcomm common kernel delta and soc-repo drivers, from 6.18 |
 | Layout | GKI: generic code built in, SoC and board drivers as modules |
 | Config | `gki_defconfig` + `vendor/redwood.config`, + `vendor/redwood-ksu.config` for root |
-| Root | Two builds: `noroot`, and `ksu` with KowSU (KOWX712/KernelSU df4de3f2) built in, no SUSFS |
+| Root | Two builds: `noroot`, and `ksu` with KowSU (KOWX712/KernelSU 5e7d7666) built in, no SUSFS |
 | Toolchain | Android Clang 22.0.2 (r596125), Rust 1.88.0, bindgen 0.72.1 |
 | Tested on | PixelOS 17.2 (QPR2) |
 
-Build #99 is the current stable release of the 7.3 kernel. The 6.18 kernel
+Build #104 is the current stable release of the 7.3 kernel. The 6.18 kernel
 has been in use for longer and is still maintained:
 [redwood-6.18-kernel](https://github.com/xiaomi-sm7325-devs/redwood-6.18-kernel).
 
@@ -40,7 +40,7 @@ Platform
 
 Root
 - Optional: the default build has none, `ROOT=1` builds the `ksu` variant
-- KowSU (KOWX712/KernelSU df4de3f2), built in
+- KowSU (KOWX712/KernelSU 5e7d7666), built in
 - The su redirect reads the first syscall argument from `orig_x0`, as arm64 7.3 passes it (tiann/KernelSU#3983)
 
 Android
