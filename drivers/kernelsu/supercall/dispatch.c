@@ -620,11 +620,13 @@ static int add_try_umount(void __user *arg)
     }
 
     case KSU_UMOUNT_ADD: {
-        long len = strncpy_from_user(buf, (const char __user *)cmd.arg, 256);
+        long len = strncpy_from_user(buf, (const char __user *)cmd.arg, sizeof(buf));
         if (len <= 0)
             return -EFAULT;
 
-        buf[sizeof(buf) - 1] = '\0';
+        // A cut path could name a different mount point.
+        if (len == sizeof(buf))
+            return -ENAMETOOLONG;
 
         new_entry = kzalloc(sizeof(*new_entry), GFP_KERNEL);
         if (!new_entry)
@@ -910,7 +912,7 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .cmd = KSU_IOCTL_REPORT_EVENT,
         .name = "REPORT_EVENT",
         .handler = do_report_event,
-        .perm_check = only_root
+        .perm_check = trusted_root
     },
     {
         .cmd = KSU_IOCTL_SET_SEPOLICY,
@@ -994,7 +996,7 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .cmd = KSU_IOCTL_SET_FEATURE,
         .name = "SET_FEATURE",
         .handler = do_set_feature,
-        .perm_check = manager_or_root
+        .perm_check = manager_or_trusted_root
     },
     {
         .cmd = KSU_IOCTL_GET_WRAPPER_FD,
@@ -1007,31 +1009,31 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .cmd = KSU_IOCTL_MANAGE_MARK,
         .name = "MANAGE_MARK",
         .handler = do_manage_mark,
-        .perm_check = manager_or_root
+        .perm_check = manager_or_trusted_root
     },
     {
         .cmd = KSU_IOCTL_NUKE_EXT4_SYSFS,
         .name = "NUKE_EXT4_SYSFS",
         .handler = do_nuke_ext4_sysfs,
-        .perm_check = manager_or_root
+        .perm_check = manager_or_trusted_root
     },
     {
         .cmd = KSU_IOCTL_ADD_TRY_UMOUNT,
         .name = "ADD_TRY_UMOUNT",
         .handler = add_try_umount,
-        .perm_check = manager_or_root
+        .perm_check = manager_or_trusted_root
     },
     {
         .cmd = KSU_IOCTL_SET_INIT_PGRP,
         .name = "SET_INIT_PGRP",
         .handler = do_set_init_pgrp,
-        .perm_check = only_root
+        .perm_check = trusted_root
     },
     {
         .cmd = KSU_IOCTL_GET_SULOG_FD,
         .name = "GET_SULOG_FD",
         .handler = do_get_sulog_fd,
-        .perm_check = only_root
+        .perm_check = trusted_root
     },
     {
         .cmd = KSU_IOCTL_DISABLE_ESCAPE_TO_ROOT,
@@ -1044,7 +1046,7 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .cmd = KSU_IOCTL_LOOKUP_SYMBOLS,
         .name = "LOOKUP_SYMBOLS",
         .handler = do_lookup_symbols,
-        .perm_check = only_root
+        .perm_check = trusted_root
     },
     {
         .cmd = KSU_IOCTL_GET_UID_POLICY_SNAPSHOT,

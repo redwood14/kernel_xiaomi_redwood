@@ -11,6 +11,9 @@ bool require_load_policy_perm(void);
 bool manager_or_root(void);
 bool always_allow(void);
 bool allowed_for_su(void);
+bool trusted_root(void);
+bool manager_or_trusted_root(void);
+bool allowed_driver_fd(void);
 
 long ksu_supercall_handle_ioctl(const struct file *filp, unsigned int cmd, void __user *argp);
 void ksu_supercall_dump_commands(void);

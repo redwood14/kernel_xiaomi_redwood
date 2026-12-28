@@ -17,6 +17,7 @@
 #include "util.h"
 #include "klog.h" // IWYU pragma: keep
 #include "manager/manager_identity.h"
+#include "policy/allowlist.h"
 #include "sulog/tiny_sulog.h"
 #include "feature/spoof_uname.h"
 
@@ -116,104 +117,112 @@ static void ksu_install_fd_tw_func(struct callback_head *cb)
     kfree(tw);
 }
 
-// downstream: make sure to pass arg as reference, this can allow us to extend things.
-static int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user **arg)
+struct ksu_reboot_ext_tw {
+    struct callback_head cb;
+    int magic2;
+    unsigned int cmd;
+    void __user *arg;
+};
+
+// Extensions that report success by writing the pointer they got back to it.
+static void ksu_reboot_ext_tw_func(struct callback_head *cb)
+{
+    struct ksu_reboot_ext_tw *tw = container_of(cb, struct ksu_reboot_ext_tw, cb);
+    u64 reply = (u64)(uintptr_t)tw->arg;
+    bool done = false;
+
+    switch ((u32)tw->magic2) {
+    case CHANGE_MANAGER_UID:
+        // Only an app can be the manager, never shell or a system uid.
+        if (tw->cmd < FIRST_APPLICATION_UID || tw->cmd > LAST_APPLICATION_UID) {
+            pr_warn("sys_reboot: invalid manager appid: %u\n", tw->cmd);
+            break;
+        }
+        pr_info("sys_reboot: ksu_set_manager_appid to: %u\n", tw->cmd);
+        ksu_set_manager_appid(tw->cmd);
+        done = tw->cmd == ksu_get_manager_appid();
+        break;
+    case GET_SULOG_DUMP_V2:
+        done = !send_sulog_dump(tw->arg);
+        break;
+    case CHANGE_KSUVER:
+        pr_info("sys_reboot: ksu_change_ksuver to: %u\n", tw->cmd);
+        ksuver_override = tw->cmd;
+        done = true;
+        break;
+    case CHANGE_SPOOF_UNAME:
+        done = !ksu_handle_spoof_uname(&tw->arg);
+        break;
+    case CHANGE_KSUFLAGS:
+        pr_info("sys_reboot: ksu_change_ksuflags to: %u\n", tw->cmd);
+        ksuflags_override = tw->cmd;
+        done = true;
+        break;
+    }
+
+    if (done && copy_to_user(tw->arg, &reply, sizeof(reply)))
+        pr_info("sys_reboot: reply fail\n");
+
+    kfree(tw);
+}
+
+static void ksu_queue_install_fd(void __user *arg)
+{
+    struct ksu_install_fd_tw *tw = kzalloc(sizeof(*tw), GFP_ATOMIC);
+
+    if (!tw)
+        return;
+
+    tw->outp = (int __user *)arg;
+    tw->cb.func = ksu_install_fd_tw_func;
+
+    if (task_work_add(current, &tw->cb, TWA_RESUME)) {
+        kfree(tw);
+        pr_warn("install fd add task_work failed\n");
+    }
+}
+
+static void ksu_queue_reboot_ext(int magic2, unsigned int cmd, void __user *arg)
+{
+    struct ksu_reboot_ext_tw *tw = kzalloc(sizeof(*tw), GFP_ATOMIC);
+
+    if (!tw)
+        return;
+
+    tw->magic2 = magic2;
+    tw->cmd = cmd;
+    tw->arg = arg;
+    tw->cb.func = ksu_reboot_ext_tw_func;
+
+    if (task_work_add(current, &tw->cb, TWA_RESUME)) {
+        kfree(tw);
+        pr_warn("sys_reboot: add task_work failed\n");
+    }
+}
+
+/*
+ * This runs in a kprobe, where sleeping is not allowed. The commands take
+ * mutexes and touch user memory, so only check the caller here and do the work
+ * just before the syscall returns to user space.
+ */
+static int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user *arg)
 {
     if (magic1 != KSU_INSTALL_MAGIC1)
-    	return 0;
-
-    pr_info("sys_reboot: intercepted call! magic: 0x%x id: %d\n", magic1, magic2);
-
-    // arg4 = (unsigned long)PT_REGS_SYSCALL_PARM4(real_regs);
-    // downstream: dereference arg as arg4 so we can be inline to upstream
-    void __user *arg4 = (void __user *)*arg;
-
-    // Check if this is a request to install KSU fd
-    if (magic2 == KSU_INSTALL_MAGIC2) {
-        struct ksu_install_fd_tw *tw;
-
-        tw = kzalloc(sizeof(*tw), GFP_ATOMIC);
-        if (!tw)
-            return 0;
-
-        tw->outp = (int __user *)arg4;
-        tw->cb.func = ksu_install_fd_tw_func;
-
-        if (task_work_add(current, &tw->cb, TWA_RESUME)) {
-            kfree(tw);
-            pr_warn("install fd add task_work failed\n");
-        }
-    }
-
-    // downstream: extensions go here!
-
-    // extensions
-    u64 reply = (u64)*arg;
-
-    if (magic2 == CHANGE_MANAGER_UID) {
-        // only root is allowed for this command
-        if (current_uid().val != 0)
-            return 0;
-
-        pr_info("sys_reboot: ksu_set_manager_appid to: %d\n", cmd);
-        ksu_set_manager_appid(cmd);
-
-        if (cmd == ksu_get_manager_appid()) {
-            if (copy_to_user((void __user *)*arg, &reply, sizeof(reply)))
-            	pr_info("sys_reboot: reply fail\n");
-        }
-
         return 0;
-    }
 
-    if (magic2 == GET_SULOG_DUMP_V2) {
-        // only root is allowed for this command
-        if (current_uid().val != 0)
-            return 0;
-
-        int ret = send_sulog_dump(*arg);
-            if (ret)
-                return 0;
-
-        if (copy_to_user((void __user *)*arg, &reply, sizeof(reply) ))
-            return 0;
-    }
-
-    if (magic2 == CHANGE_KSUVER) {
-        // only root is allowed for this command
-        if (current_uid().val != 0)
-            return 0;
-
-        pr_info("sys_reboot: ksu_change_ksuver to: %d\n", cmd);
-        ksuver_override = cmd;
-
-        if (copy_to_user((void __user *)*arg, &reply, sizeof(reply) ))
-            return 0;
-    }
-
-    if (magic2 == CHANGE_SPOOF_UNAME) {
-        // only root is allowed for this command
-        if (current_uid().val != 0)
-            return 0;
-
-        if (ksu_handle_spoof_uname(arg))
-            return 0;
-
-        // we write our confirmation on **
-        if (copy_to_user((void __user *)*arg, &reply, sizeof(reply)))
-            return 0;
-    }
-
-    if (magic2 == CHANGE_KSUFLAGS) {
-        // only root is allowed for this command
-        if (current_uid().val != 0)
-            return 0;
-
-        pr_info("sys_reboot: ksu_change_ksuflags to: %d\n", cmd);
-        ksuflags_override = cmd;
-
-        if (copy_to_user((void __user *)*arg, &reply, sizeof(reply) ))
-            return 0;
+    switch ((u32)magic2) {
+    case KSU_INSTALL_MAGIC2:
+        if (allowed_driver_fd())
+            ksu_queue_install_fd(arg);
+        break;
+    case CHANGE_MANAGER_UID:
+    case GET_SULOG_DUMP_V2:
+    case CHANGE_KSUVER:
+    case CHANGE_SPOOF_UNAME:
+    case CHANGE_KSUFLAGS:
+        if (trusted_root())
+            ksu_queue_reboot_ext(magic2, cmd, arg);
+        break;
     }
 
     return 0;
@@ -225,10 +234,9 @@ static int reboot_handler_pre(struct kprobe *p, struct pt_regs *regs)
     int magic1 = (int)PT_REGS_SYSCALL_PARM1(real_regs);
     int magic2 = (int)PT_REGS_PARM2(real_regs);
     int cmd = (int)PT_REGS_PARM3(real_regs);
-    void __user **arg = (void __user **)&PT_REGS_SYSCALL_PARM4(real_regs);
+    void __user *arg = (void __user *)PT_REGS_SYSCALL_PARM4(real_regs);
 
     return ksu_handle_sys_reboot(magic1, magic2, cmd, arg);
-
 }
 
 static struct kprobe reboot_kp = {
