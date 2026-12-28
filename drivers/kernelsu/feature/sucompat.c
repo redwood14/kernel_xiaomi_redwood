@@ -215,6 +215,7 @@ static long ksu_handle_execve_sucompat_common(const char __user **filename_user,
     long ret, orig_regs[5];
     unsigned long addr;
     int su_fd = -1;
+    bool escaped;
     int tmp_fd;
     struct file *ksud_file;
     const struct cred *old_cred;
@@ -266,6 +267,7 @@ static long ksu_handle_execve_sucompat_common(const char __user **filename_user,
     PT_REGS_SYSCALL_PARM1(regs) = tmp_fd;
 
     ret = escape_with_root_profile();
+    escaped = !ret;
     if (ret) {
         pr_err("escape_with_root_profile failed: %ld\n", ret);
     }
@@ -279,7 +281,7 @@ static long ksu_handle_execve_sucompat_common(const char __user **filename_user,
         regs->__PT_PARM3_REG = orig_regs[2];
         regs->__PT_SYSCALL_PARM4_REG = orig_regs[3];
         regs->__PT_PARM5_REG = orig_regs[4];
-    } else {
+    } else if (escaped) {
         // Only grant the scoped driver capability after the selected root
         // profile has been applied successfully.
         su_fd = ksu_install_su_fd();
