@@ -11,7 +11,7 @@ platform of the redwood 6.18 kernel onto Android Common Kernel 7.3.
 | Platform | Qualcomm common kernel delta and soc-repo drivers, from 6.18 |
 | Layout | GKI: generic code built in, SoC and board drivers as modules |
 | Config | `gki_defconfig` + `vendor/redwood.config`, + `vendor/redwood-ksu.config` for root |
-| Root | Two builds: `noroot`, and `ksu` with KowSU (KOWX712/KernelSU 5e7d7666) built in, no SUSFS |
+| Root | Two builds: `noroot`, and `ksu` with KowSU (KOWX712/KernelSU c03ff3ec) built in, no SUSFS |
 | Toolchain | Android Clang 22.0.2 (r596125), Rust 1.88.0, bindgen 0.72.1 |
 | Tested on | PixelOS 17.2 (QPR2) |
 
@@ -40,7 +40,7 @@ Platform
 
 Root
 - Optional: the default build has none, `ROOT=1` builds the `ksu` variant
-- KowSU (KOWX712/KernelSU 5e7d7666), built in
+- KowSU (KOWX712/KernelSU c03ff3ec), built in
 - The su redirect reads the first syscall argument from `orig_x0`, as arm64 7.3 passes it (tiann/KernelSU#3983)
 
 Android
