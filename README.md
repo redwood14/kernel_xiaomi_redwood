@@ -6,7 +6,7 @@ platform of the redwood 6.18 kernel onto Android Common Kernel 7.3.
 
 | | |
 |---|---|
-| Version | Suvkernel 5.0 Stable, Linux 7.3.11 (`7.3.11-android18-Suvkernel`), build #104 |
+| Version | Suvkernel 5.0 Stable, Linux 7.3.11 (`7.3.11-android18-Suvkernel`), build #106 |
 | Base | ACK `android18-7.3`, with `android18-7.3-lts` (up to eeb97cbfb69f) and Linux stable 7.3.11 merged in |
 | Platform | Qualcomm common kernel delta and soc-repo drivers, from 6.18 |
 | Layout | GKI: generic code built in, SoC and board drivers as modules |
@@ -15,7 +15,7 @@ platform of the redwood 6.18 kernel onto Android Common Kernel 7.3.
 | Toolchain | Android Clang 22.0.2 (r596125), Rust 1.88.0, bindgen 0.72.1 |
 | Tested on | PixelOS 17.2 (QPR2) |
 
-Build #104 is the current stable release of the 7.3 kernel. The 6.18 kernel
+Build #106 is the current stable release of the 7.3 kernel. The 6.18 kernel
 has been in use for longer and is still maintained:
 [redwood-6.18-kernel](https://github.com/xiaomi-sm7325-devs/redwood-6.18-kernel).
 
