@@ -38,8 +38,7 @@ fi;
 # KernelSU in LKM mode puts its ksuinit in the ramdisk as /init, which loads
 # /kernelsu.ko and then runs /init.real. That module is built for the
 # android17-6.18 KMI: its task_struct offsets are wrong on 7.3 and loading it
-# bootloops. Put the real init back and drop the module. This kernel has
-# KowSU built in, so root stays (use the KowSU manager).
+# bootloops. Put the real init back and drop the module.
 KSU_REMOVED=0;
 if [ -f $RAMDISK/kernelsu.ko ] && [ -f $RAMDISK/init.real ]; then
   ui_print "- Removing KernelSU (LKM, built for 6.18) from the boot ramdisk";
@@ -113,9 +112,7 @@ if [ -f /data/adb/post-fs-data.d/suvkernel-susfs.sh ] || [ -d /data/adb/suvkerne
   rm -rf /data/adb/suvkernel;
 fi;
 
-if [ $KSU_REMOVED = 1 ] && [ @ROOT@ = 1 ]; then
-  ui_print " " "Done. The 6.18 KernelSU module was removed: KowSU is built in.";
-elif [ $KSU_REMOVED = 1 ]; then
+if [ $KSU_REMOVED = 1 ]; then
   ui_print " " "Done. The 6.18 KernelSU module was removed. This build has no root.";
 else
   ui_print " " "Done.";

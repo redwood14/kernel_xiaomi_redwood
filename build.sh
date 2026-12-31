@@ -17,9 +17,6 @@ BUILD_NUMBER=${BUILD_NUMBER:-1}
 # per-task data lives past the end of task_struct), which android18-7.3 does
 # not have yet. Off until that is ported: WALT=1 builds it anyway.
 WALT=${WALT:-0}
-# ROOT=1 builds KowSU in (vendor/redwood-ksu.config). The default kernel
-# has no root.
-ROOT=${ROOT:-0}
 BUILD_USER=${BUILD_USER:-build-user}
 BUILD_HOST=${BUILD_HOST:-build-host}
 MODULES_REPO=${MODULES_REPO:-https://github.com/xiaomi-sm7325-devs/redwood-7.3-modules}
@@ -170,12 +167,8 @@ step_kernel() {
 	need_tools
 	mkdir -p "$OUT" "$LOGS"
 	local configs=(gki_defconfig vendor/redwood.config)
-	if ((ROOT)); then
-		configs+=(vendor/redwood-ksu.config)
-	fi
 	log "Configuring: ${configs[*]}"
 	kmake -s "${configs[@]}"
-	check_root_config
 	grep -q '^CONFIG_RUST=y' "$OUT/.config" ||
 		die "Kconfig turned CONFIG_RUST off (no ashmem, no Rust Binder). Check: make O=$OUT LLVM=1 rustavailable"
 	log "Building Image and in-tree modules with $JOBS jobs (log: $LOGS/kernel.log)"
@@ -327,34 +320,18 @@ step_dtbo() {
 	echo "$DIST/dtbo.img"
 }
 
-# The built kernel has to match ROOT, or the zip would ship a kernel with
-# root under a no-root name, or the other way round.
-check_root_config() {
-	if ((ROOT)); then
-		grep -q '^CONFIG_KSU=y' "$OUT/.config" ||
-			die "ROOT=1 but $OUT has no KernelSU: run ROOT=1 ./build.sh kernel"
-	else
-		! grep -q '^CONFIG_KSU=' "$OUT/.config" ||
-			die "$OUT has KernelSU but ROOT is 0: run ./build.sh kernel, or set ROOT=1"
-	fi
-}
-
 step_zip() {
 	need_kernel
 	[ -f "$DIST/modules/modules.load" ] || die "no modules in $DIST/modules, run: ./build.sh modules"
 	[ -f "$DIST/hyperos/modules.load" ] || die "no modules in $DIST/hyperos, run: ./build.sh modules"
 	[ -f "$DIST/dtbo.img" ] || die "no $DIST/dtbo.img, run: ./build.sh dtbo"
-	check_root_config
 	[ -f "$TC/AnyKernel3/.fetched-$AK3_SHA" ] || die "AnyKernel3 missing, run: ./build.sh tools"
-	local krel kver suvver date z=$WORK/zip zipfile root=noroot
-	if ((ROOT)); then
-		root=ksu
-	fi
+	local krel kver suvver date z=$WORK/zip zipfile
 	krel=$(kmake -s kernelrelease)
 	kver=$(kmake -s kernelversion)
 	date=$(date +%Y%m%d-%H%M%S)
 	suvver=$(cat "$KERNEL/redwood/VERSION")
-	zipfile=$DIST/Suvkernel-$suvver-$kver-redwood-b$BUILD_NUMBER-$root-$date.zip
+	zipfile=$DIST/Suvkernel-$suvver-$kver-redwood-b$BUILD_NUMBER-$date.zip
 	log "Packing $zipfile"
 	cp "$OUT/arch/arm64/boot/Image" "$DIST/Image"
 	rm -rf "$z"
@@ -363,7 +340,7 @@ step_zip() {
 		--exclude=anykernel.sh --exclude=modules --exclude=patch --exclude=ramdisk \
 		"$TC/AnyKernel3/" "$z/"
 	sed -e "s/@KREL@/$krel/g" -e "s/@KVER@/$kver/g" -e "s/@DATE@/$date/g" \
-		-e "s/@SUVVER@/$suvver/g" -e "s/@BUILD@/$BUILD_NUMBER/g" -e "s/@ROOT@/$ROOT/g" \
+		-e "s/@SUVVER@/$suvver/g" -e "s/@BUILD@/$BUILD_NUMBER/g" \
 		"$KERNEL/redwood/anykernel.sh" > "$z/anykernel.sh"
 	cp "$DIST/Image" "$DIST/dtbo.img" "$z/"
 	cp -r "$DIST/modules" "$z/modules73"

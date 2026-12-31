@@ -203,4 +203,3 @@ obj-$(CONFIG_S390)		+= s390/
 subdir-ccflags-y += -I$(srctree)
 obj-y += eom/
 
-obj-$(CONFIG_KSU) += kernelsu/

@@ -50,7 +50,7 @@ the output is in `../redwood-73-build/dist`:
 
 | File | What it is |
 |---|---|
-| `Suvkernel-<version>-redwood-b<N>-<noroot\|ksu>-<date>.zip` | Flashable zip: kernel, all modules and dtbo |
+| `Suvkernel-<version>-redwood-b<N>-<date>.zip` | Flashable zip: kernel, all modules and dtbo |
 | `Image` | The kernel |
 | `dtbo.img` | redwood's board overlay |
 | `modules/` | All 282 modules, stripped, with `modules.load` and the `depmod` files |
@@ -65,7 +65,7 @@ changing one:
 | Step | What it does |
 |---|---|
 | `tools` | Downloads the toolchain into `toolchain/`. Skips what is already there |
-| `kernel` | Configures with `gki_defconfig` + `vendor/redwood.config` (+ `vendor/redwood-ksu.config` with `ROOT=1`), builds `Image` and the in-tree modules |
+| `kernel` | Configures with `gki_defconfig` + `vendor/redwood.config`, builds `Image` and the in-tree modules |
 | `modules` | Clones redwood-7.3-modules (once), builds the vendor modules, collects all 282 into `dist/modules` |
 | `dtbo` | Clones redwood-7.3-devicetrees (once), builds `dist/dtbo.img` |
 | `zip` | Packs `Image`, `dtbo.img` and the modules into the AnyKernel3 zip |
@@ -94,7 +94,6 @@ Set these as environment variables, for example
 | `MODULES_REF`, `DT_REF` | `main` | Branch of the modules and devicetrees repositories to clone |
 | `CLANG_DIR` | downloaded | Use an existing `clang-r596125` directory instead of downloading one |
 | `PAHOLE` | downloaded | Use an existing pahole instead of downloading one |
-| `ROOT` | `0` | `1` builds KowSU in. The default kernel has no root. The `kernel` and `zip` steps have to use the same value |
 | `WALT` | `0` | `1` builds `sched-walt.ko`. It needs the android17 dynamic task_struct size, which 7.3 lacks, so it stays off |
 | `SIGN_KEY` | `~/.suvkernel-keys/suvkernel` | Key pair (`.pk8`, `.x509.pem`) the zip is signed with. Without it the zip is unsigned |
 
@@ -150,14 +149,13 @@ The zip is for a ROM that runs the 6.18 or 7.3 kernel. It refuses to
 install on any other ROM.
 
 1. Copy the zip to the phone.
-2. Flash it from a rooted system (KernelSU or Magisk).
+2. Flash it from recovery, or from a rooted system (Magisk).
 3. Reboot.
 
 It replaces the kernel in `boot`, puts the matching modules in the boot
 ramdisk, writes `dtbo` and removes the SUSFS loader of earlier builds from
 `/data/adb`. It also removes the 6.18 KernelSU LKM, which cannot
-load on 7.3. A `ROOT=1` build has KowSU built in; the default build
-has no root. Keep a backup of your `boot` and `dtbo` before
+load on 7.3. The kernel has no root. Keep a backup of your `boot` and `dtbo` before
 you flash a kernel you built yourself.
 
 ## Building by hand

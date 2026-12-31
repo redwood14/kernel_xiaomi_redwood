@@ -10,8 +10,8 @@ platform of the redwood 6.18 kernel onto Android Common Kernel 7.3.
 | Base | ACK `android18-7.3`, with `android18-7.3-lts` (up to eeb97cbfb69f) and Linux stable 7.3.11 merged in |
 | Platform | Qualcomm common kernel delta and soc-repo drivers, from 6.18 |
 | Layout | GKI: generic code built in, SoC and board drivers as modules |
-| Config | `gki_defconfig` + `vendor/redwood.config`, + `vendor/redwood-ksu.config` for root |
-| Root | Two builds: `noroot`, and `ksu` with KowSU (KOWX712/KernelSU c03ff3ec) built in, no SUSFS |
+| Config | `gki_defconfig` + `vendor/redwood.config` |
+| Root | None |
 | Toolchain | Android Clang 22.0.2 (r596125), Rust 1.88.0, bindgen 0.72.1 |
 | Tested on | PixelOS 17.2 (QPR2) |
 
@@ -26,7 +26,6 @@ has been in use for longer and is still maintained:
 | **redwood-7.3-kernel** (this one) | The kernel |
 | [redwood-7.3-modules](https://github.com/xiaomi-sm7325-devs/redwood-7.3-modules) | Vendor and out-of-tree modules and their build scripts |
 | [redwood-7.3-devicetrees](https://github.com/xiaomi-sm7325-devs/redwood-7.3-devicetrees) | The SoC and redwood devicetrees (dtb and dtbo) and the port status |
-| [device_xiaomi_redwood-kernel-7.3](https://github.com/xiaomi-sm7325-devs/device_xiaomi_redwood-kernel-7.3) | Prebuilt Image, modules, dtb and dtbo for ROM builds: `main` is the `ksu` build, `noroot` the build without root |
 
 ## Changes on top of ACK
 
@@ -37,11 +36,6 @@ Platform
 - IOVA allocation in the fast SMMU and PCIe code fixed for the 7.x `bitmap_find_next_zero_area()`
 - qrtr: the 7.3 `af_qrtr.c` with the `vendor_qrtr` port check, so the modem receives the HELLO and both SIMs register
 - The Qualcomm USB audio offload service, adapted to 7.3, so calls work through USB-C headsets
-
-Root
-- Optional: the default build has none, `ROOT=1` builds the `ksu` variant
-- KowSU (KOWX712/KernelSU c03ff3ec), built in
-- The su redirect reads the first syscall argument from `orig_x0`, as arm64 7.3 passes it (tiann/KernelSU#3983)
 
 Android
 - NetBpfLoad is given a 7.2 release from `newuname()`, so the QPR2 Tethering APEX loads its netd programs. To be removed once the ROM supports 7.3
@@ -73,8 +67,7 @@ toolchain it downloads itself.
 ```sh
 git clone --depth=1 https://github.com/xiaomi-sm7325-devs/redwood-7.3-kernel
 cd redwood-7.3-kernel
-./build.sh            # noroot
-ROOT=1 ./build.sh     # ksu: KowSU
+./build.sh
 ```
 
 Output goes to `../redwood-73-build/dist`. See [BUILDING.md](BUILDING.md)
@@ -85,7 +78,7 @@ for requirements, steps and options.
 Flash the zip from a rooted system on a ROM that uses the 6.18 or 7.3
 kernel, then reboot. It installs the kernel, `dtbo`, the modules and, in
 removes the 6.18 KernelSU LKM and the SUSFS loader of earlier builds. The
-`noroot` build has no root, so flash the next kernel from recovery. User data is not
+This kernel has no root, so flash the next kernel from recovery. User data is not
 modified. To return to 6.18, flash a 6.18 Suvkernel zip the same way.
 
 ## Updating
@@ -100,14 +93,13 @@ with the Image.
 Tracked in
 [redwood-7.3-devicetrees](https://github.com/xiaomi-sm7325-devs/redwood-7.3-devicetrees#status).
 
-- Working: boot, display, GPU, touch with double tap to wake, Wi-Fi, both SIMs with 5G, calls, speaker, earpiece, 3.5 mm and USB-C headphones (including calls through USB audio offload), camera, Bluetooth, fingerprint, sensors, charging, root
+- Working: boot, display, GPU, touch with double tap to wake, Wi-Fi, both SIMs with 5G, calls, speaker, earpiece, 3.5 mm and USB-C headphones (including calls through USB audio offload), camera, Bluetooth, fingerprint, sensors, charging
 - Not yet verified on 7.3: deep sleep over long idle periods
 
 ## Credits
 
 - Google, for the Android Common Kernel
 - Qualcomm (CodeLinaro), for the lahaina/yupik platform
-- KowSU
 - The Linux kernel community
 
 The ACK contribution guide is in [README.ACK.md](README.ACK.md).
