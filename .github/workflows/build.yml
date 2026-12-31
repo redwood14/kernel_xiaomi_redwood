@@ -1,0 +1,45 @@
+name: Build redwood kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      WORK: ${{ github.workspace }}/../redwood-73-build
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git make bc bison flex python3 perl rsync cpio curl zip unzip build-essential kmod libssl-dev libelf-dev zlib1g-dev
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Upload zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: redwood-kernel
+          path: ${{ env.WORK }}/dist/*.zip
+          if-no-files-found: error
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            ${{ env.WORK }}/logs
+            ${{ env.WORK }}/vb/**/*.log
