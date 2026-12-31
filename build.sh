@@ -48,6 +48,8 @@ OUT=$WORK/out
 DIST=$WORK/dist
 LOGS=$WORK/logs
 MODSRC=$WORK/redwood-7.3-modules
+LOCAL_MOD=$KERNEL/redwood-modules
+LOCAL_DT=$KERNEL/redwood-devicetrees
 DTSRC=$WORK/redwood-7.3-devicetrees
 CLANG_DIR=${CLANG_DIR:-$TC/clang/$CLANG_VER}
 PAHOLE=${PAHOLE:-$TC/pahole}
@@ -190,6 +192,11 @@ link_kernel() {
 	ln -sfn "$KERNEL" "$l"
 }
 
+link_src() {
+	[ -e "$2" ] && [ ! -L "$2" ] && die "$2 sudah ada, hapus dulu"
+	ln -sfn "$1" "$2"
+}
+
 get_repo() {
 	local dir=$1 url=$2 ref=$3
 	if [ -d "$dir/.git" ]; then
@@ -205,7 +212,7 @@ step_modules() {
 	need_kernel
 	link_kernel
 	log "Vendor module sources"
-	get_repo "$MODSRC" "$MODULES_REPO" "$MODULES_REF"
+	link_src "$LOCAL_MOD" "$MODSRC"
 	local b=$MODSRC/bringup s
 	export R=$WORK CLANG=$CLANG_DIR/bin PAHOLE
 	for s in vendor73 data73 wlan73 misc73 redwood73; do
@@ -309,8 +316,8 @@ step_dtbo() {
 	need_kernel
 	link_kernel
 	log "Building dtbo.img"
-	get_repo "$DTSRC" "$DT_REPO" "$DT_REF"
-	get_repo "$MODSRC" "$MODULES_REPO" "$MODULES_REF"
+	link_src "$LOCAL_DT" "$DTSRC"
+	link_src "$LOCAL_MOD" "$MODSRC"
 	R=$WORK CLANG=$CLANG_DIR/bin bash "$MODSRC/bringup/build-dt.sh" > "$LOGS/dt.log" 2>&1 ||
 		{ cat "$LOGS/dt.log" >&2; die "devicetree build failed"; }
 	mkdir -p "$DIST"
